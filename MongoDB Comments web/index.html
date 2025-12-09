@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>MongoDB Interactive Notes — Dark Red Theme</title>
+  <style>
+    :root{
+      --bg:#2b0000; /* deep dark red */
+      --panel:#3b0a0a;
+      --accent:#ff6b6b;
+      --muted:#f3e9e9;
+      --glass: rgba(255,255,255,0.04);
+      --glass-2: rgba(255,255,255,0.02);
+      --shadow: 0 8px 30px rgba(0,0,0,0.6);
+      --mono: 'Segoe UI Mono', SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(180deg,var(--bg),#150000);color:var(--muted);-webkit-font-smoothing:antialiased}
+    .app{max-width:1100px;margin:28px auto;padding:28px;border-radius:14px;background:linear-gradient(180deg,var(--panel),rgba(59,10,10,0.6));box-shadow:var(--shadow);backdrop-filter: blur(6px);border:1px solid rgba(255,255,255,0.03)}
+    header{display:flex;align-items:center;gap:18px}
+    .logo{width:56px;height:56px;border-radius:12px;background:linear-gradient(135deg,#3e0000,#7b0000);display:grid;place-items:center;font-weight:700;color:var(--muted);font-size:18px;box-shadow:0 6px 18px rgba(0,0,0,0.6)}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:6px 0 0;color:rgba(243,233,233,0.85);opacity:0.95}
+
+    /* search */
+    .controls{display:flex;gap:12px;margin-top:18px;align-items:center}
+    .search{flex:1;display:flex;background:var(--glass);padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.03)}
+    .search input{flex:1;background:transparent;border:0;color:var(--muted);outline:none;font-size:15px}
+    .search .kbd{background:rgba(255,255,255,0.04);padding:6px 8px;border-radius:8px;font-size:13px;color:#ffdede}
+
+    /* layout */
+    .main{display:grid;grid-template-columns:360px 1fr;gap:20px;margin-top:20px}
+    .list{background:var(--glass-2);padding:16px;border-radius:12px;height:640px;overflow:auto;border:1px solid rgba(255,255,255,0.02)}
+    .detail{padding:18px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border-radius:12px;height:640px;overflow:auto;border:1px solid rgba(255,255,255,0.02)}
+
+    /* comment items */
+    .item{padding:12px;border-radius:8px;margin-bottom:10px;cursor:pointer;display:flex;align-items:center;gap:12px;transition:transform .25s ease,box-shadow .25s,background .25s}
+    .item:hover{transform:translateX(6px);box-shadow:0 6px 22px rgba(0,0,0,0.6)}
+    .tag{width:6px;height:44px;border-radius:6px;background:linear-gradient(180deg,var(--accent),#ff9b9b)}
+    .meta{flex:1}
+    .meta h4{margin:0;font-size:15px;color:#fff}
+    .meta p{margin:6px 0 0;color:rgba(243,233,233,0.75);font-size:13px}
+
+    /* active state */
+    .item.active{background:linear-gradient(90deg,rgba(255,107,107,0.06),rgba(255,255,255,0.01));border:1px solid rgba(255,107,107,0.12)}
+
+    /* syntax card */
+    .card{background:linear-gradient(180deg,rgba(0,0,0,0.3),rgba(255,255,255,0.02));padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,0.03);margin-bottom:16px}
+    pre{margin:0;overflow:auto;padding:12px;border-radius:8px;font-family:var(--mono);font-size:13px;background:linear-gradient(90deg,rgba(0,0,0,0.25),rgba(255,255,255,0.01));color:#ffecec}
+    .example{margin-top:10px;font-size:14px;color:rgba(255,255,255,0.92)}
+
+    /* copy ui */
+    .copy-row{display:flex;gap:10px;align-items:center;justify-content:space-between}
+    .btn{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 12px;border-radius:10px;color:var(--muted);cursor:pointer;font-weight:600;backdrop-filter: blur(2px);transition:transform .15s}
+    .btn:active{transform:translateY(1px)}
+
+    /* small helpful chips */
+    .chip{display:inline-block;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.03);font-size:13px}
+
+    /* nice animated entry */
+    .detail .intro{opacity:0;transform:translateY(8px) rotateX(8deg);transform-origin:top;animation:popIn .42s cubic-bezier(.2,.9,.3,1) forwards}
+    @keyframes popIn{to{opacity:1;transform:none}}
+
+    /* ripple pointer on click */
+    .ripple{position:relative;overflow:hidden}
+    .ripple:after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:rgba(255,255,255,0.06);left:50%;top:50%;transform:translate(-50%,-50%) scale(0);opacity:0;transition:transform .6s ease,opacity .6s}
+    .ripple.clicked:after{transform:translate(-50%,-50%) scale(12);opacity:1;transition:transform .6s cubic-bezier(.2,.9,.3,1),opacity .6s}
+
+    /* subtle floating animation for header */
+    .logo{animation:float 6s ease-in-out infinite}
+    @keyframes float{0%{transform:translateY(0)}50%{transform:translateY(-6px)}100%{transform:translateY(0)}}
+
+    /* responsive */
+    @media (max-width:900px){.main{grid-template-columns:1fr}.list{height:420px}.detail{height:auto}}
+
+    /* little helper for search highlighting */
+    mark{background:rgba(255,107,107,0.16);padding:2px 6px;border-radius:6px;color:#fff}
+  </style>
+</head>
+<body>
+  <div class="app" role="application">
+    <header>
+      <div class="logo">MDB</div>
+      <div>
+        <h1>MongoDB Interactive Notes</h1>
+        <p class="lead">Click any topic on the left to reveal syntax, examples and copy buttons. Search to filter.</p>
+      </div>
+    </header>
+
+    <div class="controls">
+      <div class="search" role="search">
+        <input id="search" placeholder="Search commands, operators, aggregation, update, insert..." aria-label="Search notes">
+        <div class="kbd">/</div>
+      </div>
+      <div class="chip">Theme: Dark red</div>
+    </div>
+
+    <div class="main">
+      <aside class="list" id="list" aria-label="Topics list">
+        <!-- items will be injected by JS -->
+      </aside>
+
+      <section class="detail" id="detail" aria-live="polite">
+        <div class="intro">
+          <div class="card">
+            <strong>Welcome</strong>
+            <p class="example">Select any note on the left to view its syntax, example and copy the command. Use the search box (or press <kbd>/</kbd>) to quick-find a topic.</p>
+          </div>
+        </div>
+        <!-- details injected here -->
+      </section>
+    </div>
+  </div>
+
+  <script>
+    // Data: each topic corresponds to your provided cleaned notes.
+    const topics = [
+      {id:'use-db',title:'use dbName',desc:'Open or switch to a database',syntax:"use dbName",example:`use coursesDB`},
+      {id:'show-dbs',title:'show dbs',desc:'Display all databases',syntax:"show dbs",example:'Outputs a list of databases'},
+      {id:'create-collection',title:'db.createCollection("name")',desc:'Create a collection',syntax:`db.createCollection("courses")`,example:'Creates a collection named courses'},
+      {id:'drop-collection',title:'db.collection.drop()',desc:'Drop (delete) a collection',syntax:`db.courses.drop()`,example:'Deletes the courses collection'},
+      {id:'insertOne',title:'db.collection.insertOne()',desc:'Insert one document',syntax:`db.courses.insertOne({ name: "John", age: 22 })`,example:'Inserts single document into courses'},
+      {id:'insertMany',title:'db.collection.insertMany()',desc:'Insert multiple documents',syntax:`db.courses.insertMany([{name: 'A'},{name:'B'}])`,example:'Insert array of documents'},
+      {id:'find',title:'db.collection.find()',desc:'Find documents (query)',syntax:`db.courses.find({ age: { $gt: 20 } })`,example:'Finds docs with age > 20'},
+      {id:'projection',title:'Projection (show fields)',desc:'Return selected fields only',syntax:`db.courses.find({age:20},{name:true,age:true})`,example:'Shows only name and age fields'},
+      {id:'sort',title:'Sort documents',desc:'Sort by field ascending or descending',syntax:`db.courses.find().sort({ age: 1 })`,example:'Sorts by age ascending'},
+      {id:'limit',title:'Limit & Skip',desc:'Limit and skip results',syntax:`db.courses.find().sort({age:1}).skip(5).limit(2)`,example:'Skip first 5, show next 2'},
+      {id:'updateOne',title:'db.collection.updateOne()',desc:'Update single document',syntax:`db.courses.updateOne({ name: "John" }, { $set: { age: 25 } })`,example:'Set age to 25 for John'},
+      {id:'unset',title:'$unset (remove field)',desc:'Remove a field from a document',syntax:`db.courses.updateOne({name:'John'},{ $unset: { age: "" } })`,example:'Removes age from John'},
+      {id:'updateMany',title:'db.collection.updateMany()',desc:'Update many documents',syntax:`db.courses.updateMany({ course: { $exists: false } }, { $set: { course: "MongoDB" } })`,example:'Adds course if missing'},
+      {id:'upsert',title:'updateMany with upsert',desc:'Insert if not present (upsert)',syntax:`db.courses.updateMany({ name: "Hello", age: 14 }, { $set: { college: "KLN" } }, { upsert: true })`,example:'Updates or inserts document'},
+      {id:'inc',title:'$inc (increment)',desc:'Increment numeric fields',syntax:`db.students.updateMany({}, { $inc: { marks: 5 } })`,example:'Adds 5 to marks for all students'},
+      {id:'push-addToSet',title:'$push / $addToSet (array)',desc:'Add elements to array fields',syntax:`db.courses.updateOne({ name: 'Dev' }, { $addToSet: { skills: 'MongoDB' } })`,example:'Adds skill if not exists'},
+      {id:'pull',title:'$pull (remove from array)',desc:'Remove element from array',syntax:`db.courses.updateOne({ name: 'Dev' }, { $pull: { skills: 'React' } })`,example:'Removes React from skills'},
+      {id:'deleteOne',title:'db.collection.deleteOne()',desc:'Delete a single document',syntax:`db.courses.deleteOne({ name: 'John' })`,example:'Deletes one matching doc'},
+      {id:'deleteMany',title:'db.collection.deleteMany()',desc:'Delete many documents',syntax:`db.courses.deleteMany({ age: 20 })`,example:'Deletes all docs with age 20'},
+      {id:'comparison',title:'Comparison operators',desc:'$gt, $lt, $gte, $lte, $eq, $in',syntax:`db.courses.find({ age: { $gt: 20 } })`,example:'Find docs where age > 20'},
+      {id:'logical',title:'Logical operators',desc:'$and, $or, $nor',syntax:`db.courses.find({ $and: [ { age: { $gt: 18 } }, { college: 'KLN' } ] })`,example:'Both conditions must match'},
+      {id:'aggregate-match',title:'Aggregation - $match',desc:'Filter stage in aggregation',syntax:`db.courses.aggregate([ { $match: { videos: { $gte: 10 } } } ])`,example:'Select docs with >= 10 videos'},
+      {id:'aggregate-group',title:'Aggregation - $group',desc:'Group stage and calculations',syntax:`db.courses.aggregate([ { $group: { _id: "$course", totalStudents: { $sum: 1 } } } ])`,example:'Count students per course'},
+      {id:'agg-operators',title:'Aggregation operators',desc:'$sum, $avg, $min, $max, $count, $out',syntax:`// example: $sum on amount\n{ $group: { _id: null, totalAmount: { $sum: "$amount" } } }`,example:'Sums amounts'},
+      {id:'schema-validation',title:'Collection schema validation',desc:'Create collection with JSON schema validator',syntax:`db.createCollection('orders', { validator: { $jsonSchema: { bsonType: 'object', required: ['item','price','customerId'], properties: { item: { bsonType: 'string' }, price: { bsonType: 'number' }, customerId: { bsonType: 'objectId' } } } } })`,example:'Validates orders collection'},
+      {id:'index',title:'Indexing',desc:'Create and view indexes',syntax:`db.courses.createIndex({ name: 1 })\ndb.courses.getIndexes()`,example:'Creates ascending index and lists indexes'},
+    ];
+
+    // references to DOM
+    const list = document.getElementById('list');
+    const detail = document.getElementById('detail');
+    const search = document.getElementById('search');
+
+    // helper to escape html
+    function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+    // render list
+    function renderList(filter=''){
+      list.innerHTML='';
+      const q = filter.trim().toLowerCase();
+      topics.filter(t=>{
+        if(!q) return true;
+        return (t.title + ' ' + t.desc + ' ' + (t.syntax||'') + ' ' + (t.example||'')).toLowerCase().includes(q);
+      }).forEach((t,i)=>{
+        const div = document.createElement('div');
+        div.className='item ripple';
+        div.dataset.id=t.id;
+        div.tabIndex=0;
+        div.innerHTML = `<div class="tag"></div><div class="meta"><h4>${highlight(t.title,q)}</h4><p>${highlight(t.desc,q)}</p></div>`;
+        div.addEventListener('click',()=>selectTopic(t.id));
+        div.addEventListener('keydown',e=>{ if(e.key==='Enter') selectTopic(t.id) });
+        list.appendChild(div);
+      });
+      if(list.children.length===0){list.innerHTML='<p style="opacity:.7">No results — try different keywords.</p>'}
+    }
+
+    // highlight helper
+    function highlight(text,q){ if(!q) return esc(text); const rx = new RegExp('('+escapeRegExp(q)+')','ig'); return esc(text).replace(rx,'<mark>$1</mark>') }
+    function escapeRegExp(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
+
+    // select and show detail
+    let currentId = null;
+    function selectTopic(id){
+      currentId=id;
+      // visual active
+      Array.from(list.querySelectorAll('.item')).forEach(it=>it.classList.toggle('active', it.dataset.id===id));
+      const t = topics.find(x=>x.id===id);
+      if(!t) return;
+      // ripple click animation
+      const el = list.querySelector(`[data-id="${id}"]`);
+      el.classList.add('clicked'); setTimeout(()=>el.classList.remove('clicked'),600);
+
+      // render detail
+      detail.innerHTML = '';
+      const intro = document.createElement('div'); intro.className='intro';
+      const card = document.createElement('div'); card.className='card';
+      card.innerHTML = `<h3 style="margin:0 0 6px;color:#fff">${t.title}</h3><p style="margin:0 0 10px;opacity:.9">${t.desc}</p>`;
+      // copy / syntax row
+      const copyRow = document.createElement('div'); copyRow.className='copy-row';
+      const pre = document.createElement('pre'); pre.textContent = t.syntax; pre.setAttribute('aria-label','Code syntax');
+      const controls = document.createElement('div'); controls.style.display='flex'; controls.style.flexDirection='column'; controls.style.gap='8px';
+      const btnCopy = document.createElement('button'); btnCopy.className='btn'; btnCopy.innerText='Copy syntax';
+      btnCopy.addEventListener('click',async ()=>{
+        try{
+          await navigator.clipboard.writeText(t.syntax);
+          btnCopy.innerText='Copied!'; setTimeout(()=>btnCopy.innerText='Copy syntax',1200);
+        }catch(err){
+          // fallback
+          const ta = document.createElement('textarea'); ta.value = t.syntax; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+          btnCopy.innerText='Copied!'; setTimeout(()=>btnCopy.innerText='Copy syntax',1200);
+        }
+      });
+      const btnExample = document.createElement('button'); btnExample.className='btn'; btnExample.innerText='Copy example';
+      btnExample.addEventListener('click',async ()=>{ try{ await navigator.clipboard.writeText(t.example); btnExample.innerText='Copied!'; setTimeout(()=>btnExample.innerText='Copy example',1200);}catch(e){}});
+      controls.appendChild(btnCopy); controls.appendChild(btnExample);
+
+      copyRow.appendChild(pre); copyRow.appendChild(controls);
+      card.appendChild(copyRow);
+
+      if(t.example){
+        const ex = document.createElement('div'); ex.className='example'; ex.innerHTML = `<strong>Example</strong><br><code style="display:block;margin-top:6px;font-family:var(--mono);color:#fff;">${esc(t.example)}</code>`;
+        card.appendChild(ex);
+      }
+
+      intro.appendChild(card);
+
+      // tips card
+      const tips = document.createElement('div'); tips.className='card'; tips.innerHTML = `<strong>Quick tips</strong><ul style="margin:8px 0 0;padding-left:18px;opacity:.95"><li>Use projection to show specific fields.</li><li>Use aggregation for multi-stage queries.</li><li>Indexes speed up queries — create them for frequently searched fields.</li></ul>`;
+
+      detail.appendChild(intro);
+      detail.appendChild(tips);
+
+      // small animated flourish
+      requestAnimationFrame(()=>{detail.querySelectorAll('.card').forEach((c,i)=>{ c.style.transform='translateY(8px)'; c.style.opacity='0'; setTimeout(()=>{ c.style.transition='transform .45s cubic-bezier(.2,.9,.3,1),opacity .45s'; c.style.transform='none'; c.style.opacity='1'; }, 80*i) })});
+    }
+
+    // keyboard shortcut to focus search
+    window.addEventListener('keydown',(e)=>{ if(e.key==='/' && document.activeElement !== search){ e.preventDefault(); search.focus(); } });
+
+    // search handler
+    search.addEventListener('input',()=>{ renderList(search.value); // if only one match, auto select it
+      const filtered = topics.filter(t=> (t.title + ' ' + t.desc + ' ' + t.syntax + ' ' + t.example).toLowerCase().includes(search.value.toLowerCase()));
+      if(filtered.length===1) selectTopic(filtered[0].id);
+    });
+
+    // initial render
+    renderList();
+
+    // accessibility: first item selected by default
+    setTimeout(()=>{ const first = list.querySelector('.item'); if(first) first.focus(); },200);
+  </script>
+</body>
+</html>
